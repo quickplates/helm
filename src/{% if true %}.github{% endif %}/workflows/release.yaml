@@ -202,23 +202,16 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Push charts to the registry
         run: >-
-          nix
-          develop
-          ./#release
-          --command
-          --
-          find
-          build/
-          -type
-          f
-          -name
-          '*.tgz'
-          -exec
-          helm
-          push
-          {}
-          'oci://ghcr.io/${{ github.repository }}'
-          \;
+          nix develop ./#release --command -- bash -c '
+          upstream="oci://ghcr.io/${{ github.repository }}";
+          for chart in build/*.tgz; do
+          for attempt in 1 2 3; do
+          helm push "${chart}" "${upstream}" && break;
+          test "${attempt}" -lt 3 || exit 1;
+          sleep "$((attempt * 5))";
+          done;
+          done;
+          '
       # See: https://github.com/cachix/install-nix-action/issues/56
       - name: Export Nix store cache
         if: "!cancelled()"
